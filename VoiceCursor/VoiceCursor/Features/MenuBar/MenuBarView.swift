@@ -46,12 +46,9 @@ struct MenuBarView: View {
                 environment.settingsStore.settings.floatingMicrophoneEnabled.toggle()
             }
 
-            SettingsLink {
-                MenuLineContent(title: "Settings", systemImage: "gearshape", shortcut: "⌘,", tint: .secondary)
+            MenuLine(title: "Settings", systemImage: "gearshape", shortcut: "⌘,", tint: .secondary) {
+                environment.openSettingsWindow()
             }
-            .buttonStyle(SettingsLinkActivationButtonStyle {
-                environment.prepareForSettingsLinkActivation()
-            })
             .keyboardShortcut(",", modifiers: .command)
 
             MenuDivider()
@@ -124,36 +121,6 @@ private struct MenuDivider: View {
         Divider()
             .padding(.vertical, 4)
             .padding(.leading, 33)
-    }
-}
-
-struct SettingsLinkActivationButtonStyle: ButtonStyle {
-    let prepare: () -> Void
-
-    init(prepare: @escaping () -> Void) {
-        self.prepare = prepare
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        SettingsLinkActivationButtonBody(configuration: configuration, prepare: prepare)
-    }
-}
-
-private struct SettingsLinkActivationButtonBody: View {
-    let configuration: ButtonStyle.Configuration
-    let prepare: () -> Void
-    @State private var handledPress = false
-
-    var body: some View {
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                if isPressed, !handledPress {
-                    handledPress = true
-                    prepare()
-                } else if !isPressed {
-                    handledPress = false
-                }
-            }
     }
 }
 

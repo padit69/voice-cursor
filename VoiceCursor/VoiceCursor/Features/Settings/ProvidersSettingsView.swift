@@ -7,21 +7,16 @@ struct ProvidersSettingsView: View {
     @State private var apiKey: String = ""
 
     var body: some View {
-        SettingsPane("Providers") {
-            SettingsGroup("Provider Library") {
-                SettingsRow("Edit Provider", subtitle: "Choose the provider profile to configure.") {
-                    Picker("Edit Provider", selection: editingProviderIDBinding) {
-                        ForEach(environment.settingsStore.settings.providerProfiles) { profile in
-                            Text(profile.name).tag(profile.id)
-                        }
+        Group {
+            Section {
+                Picker("Edit Provider", selection: editingProviderIDBinding) {
+                    ForEach(environment.settingsStore.settings.providerProfiles) { profile in
+                        Text(profile.name).tag(profile.id)
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
                 }
+                .pickerStyle(.menu)
 
-                SettingsDivider()
-
-                SettingsRow("Add Provider") {
+                LabeledContent("Add Provider") {
                     HStack(spacing: 8) {
                         Button {
                             let profile = ProviderProfile.customHTTP()
@@ -43,9 +38,7 @@ struct ProvidersSettingsView: View {
                     }
                 }
 
-                SettingsDivider()
-
-                SettingsRow("Defaults", subtitle: "Restore Apple Local, Whisper CLI, and OpenAI Compatible.") {
+                LabeledContent("Defaults") {
                     Button {
                         environment.settingsStore.resetProviderDefaults()
                         editingProviderID = ProviderProfile.appleLocalID
@@ -54,12 +47,16 @@ struct ProvidersSettingsView: View {
                         Label("Reset", systemImage: "arrow.counterclockwise")
                     }
                 }
+            } header: {
+                Text("Provider Library")
+                    .settingsSectionHeader()
+            } footer: {
+                Text("Configure all provider profiles here. The active recording provider is selected in General.")
+                    .settingsSectionFooter()
             }
 
             if let profileBinding {
-                SettingsGroup("Profile") {
-                    ProviderEditorView(profile: profileBinding)
-                }
+                ProviderEditorView(profile: profileBinding)
 
                 switch profileBinding.wrappedValue.kind {
                 case .appleLocal:
@@ -73,17 +70,21 @@ struct ProvidersSettingsView: View {
                 }
 
                 if !profileBinding.wrappedValue.isBuiltIn {
-                    SettingsGroup("Danger Zone") {
-                        SettingsRow("Delete Provider", subtitle: "Remove this custom provider profile.") {
-                            Button(role: .destructive) {
-                                let deletingID = profileBinding.wrappedValue.id
-                                environment.settingsStore.deleteProvider(id: deletingID)
-                                editingProviderID = environment.settingsStore.settings.providerProfiles.first?.id ?? ProviderProfile.appleLocalID
-                                loadAPIKey()
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
+                    Section {
+                        Button(role: .destructive) {
+                            let deletingID = profileBinding.wrappedValue.id
+                            environment.settingsStore.deleteProvider(id: deletingID)
+                            editingProviderID = environment.settingsStore.settings.providerProfiles.first?.id ?? ProviderProfile.appleLocalID
+                            loadAPIKey()
+                        } label: {
+                            Label("Delete Provider", systemImage: "trash")
                         }
+                    } header: {
+                        Text("Danger Zone")
+                            .settingsSectionHeader()
+                    } footer: {
+                        Text("Built-in providers cannot be deleted.")
+                            .settingsSectionFooter()
                     }
                 }
             }
@@ -143,8 +144,12 @@ struct ProvidersSettingsView: View {
     NavigationSplitView {
         Text("Sidebar")
     } detail: {
-        ProvidersSettingsView()
-            .environment(PreviewSupport.environment())
+        Form {
+            ProvidersSettingsView()
+                .environment(PreviewSupport.environment())
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Providers")
     }
     .frame(width: 820, height: 620)
 }
@@ -153,47 +158,38 @@ private struct ProviderEditorView: View {
     @Binding var profile: ProviderProfile
 
     var body: some View {
-        SettingsRow("Name") {
+        Section {
             TextField("Name", text: $profile.name)
-                .textFieldStyle(.roundedBorder)
-        }
 
-        SettingsDivider()
-
-        SettingsRow("Type") {
             Picker("Type", selection: $profile.kind) {
                 ForEach(ProviderProfile.Kind.allCases) { kind in
                     Text(kind.displayName).tag(kind)
                 }
             }
-            .labelsHidden()
             .pickerStyle(.menu)
             .disabled(profile.isBuiltIn)
+        } header: {
+            Text("Profile")
+                .settingsSectionHeader()
         }
     }
 }
 
 private struct AppleLocalProviderSettingsView: View {
     var body: some View {
-        SettingsGroup("Apple Local") {
-            SettingsRow("Engine") {
-                Text("macOS Speech Recognition")
-                    .foregroundStyle(.secondary)
+        Section {
+            LabeledContent("Engine") {
+                SettingsValueText(text: "macOS Speech Recognition")
             }
-
-            SettingsDivider()
-
-            SettingsRow("Network") {
-                Text("Not required")
-                    .foregroundStyle(.secondary)
+            LabeledContent("Network") {
+                SettingsValueText(text: "Not required")
             }
-
-            SettingsDivider()
-
-            SettingsRow("Preview") {
-                Text("Live while speaking")
-                    .foregroundStyle(.secondary)
+            LabeledContent("Preview") {
+                SettingsValueText(text: "Live while speaking")
             }
+        } header: {
+            Text("Apple Local")
+                .settingsSectionHeader()
         }
     }
 }
@@ -202,11 +198,10 @@ private struct WhisperProviderSettingsView: View {
     @Binding var profile: ProviderProfile
 
     var body: some View {
-        SettingsGroup("Whisper CLI") {
-            SettingsRow("Binary Path") {
+        Section {
+            LabeledContent("Binary Path") {
                 HStack(spacing: 8) {
                     TextField("whisper", text: $profile.whisperBinaryPath)
-                        .textFieldStyle(.roundedBorder)
 
                     Button("Choose") {
                         chooseFile { profile.whisperBinaryPath = $0 }
@@ -214,12 +209,9 @@ private struct WhisperProviderSettingsView: View {
                 }
             }
 
-            SettingsDivider()
-
-            SettingsRow("Model Path") {
+            LabeledContent("Model Path") {
                 HStack(spacing: 8) {
                     TextField("model.bin", text: $profile.whisperModelPath)
-                        .textFieldStyle(.roundedBorder)
 
                     Button("Choose") {
                         chooseFile { profile.whisperModelPath = $0 }
@@ -227,12 +219,13 @@ private struct WhisperProviderSettingsView: View {
                 }
             }
 
-            SettingsDivider()
-
-            SettingsRow("Extra Arguments", subtitle: "Supported placeholders: {audio}, {model}, {language}.") {
-                TextField("--language {language}", text: $profile.extraArguments)
-                    .textFieldStyle(.roundedBorder)
-            }
+            TextField("Extra Arguments", text: $profile.extraArguments, prompt: Text("--language {language}"))
+        } header: {
+            Text("Whisper CLI")
+                .settingsSectionHeader()
+        } footer: {
+            Text("Supported placeholders: {audio}, {model}, {language}.")
+                .settingsSectionFooter()
         }
     }
 
@@ -260,99 +253,56 @@ private struct HTTPProviderSettingsView: View {
     ]
 
     var body: some View {
-        SettingsGroup("HTTP API") {
-            SettingsRow("Base URL") {
-                TextField("https://api.openai.com", text: $profile.baseURL)
-                    .textFieldStyle(.roundedBorder)
-            }
+        Section {
+            TextField("Base URL", text: $profile.baseURL, prompt: Text("https://api.openai.com"))
+            TextField("Endpoint Path", text: $profile.endpointPath, prompt: Text("/v1/audio/transcriptions"))
 
-            SettingsDivider()
-
-            SettingsRow("Endpoint Path") {
-                TextField("/v1/audio/transcriptions", text: $profile.endpointPath)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            SettingsDivider()
-
-            SettingsRow("Model") {
-                if profile.id == ProviderProfile.openAICompatibleID {
-                    Picker("Model", selection: $profile.model) {
-                        ForEach(openAIModels, id: \.self) { model in
-                            Text(model).tag(model)
-                        }
+            if profile.id == ProviderProfile.openAICompatibleID {
+                Picker("Model", selection: $profile.model) {
+                    ForEach(openAIModels, id: \.self) { model in
+                        Text(model).tag(model)
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                } else {
-                    TextField("Model", text: $profile.model)
-                        .textFieldStyle(.roundedBorder)
                 }
+                .pickerStyle(.menu)
+            } else {
+                TextField("Model", text: $profile.model)
             }
 
-            SettingsDivider()
-
-            SettingsRow("Response Path", subtitle: "JSON path for transcript text.") {
-                TextField("text", text: $profile.responseTextPath)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            SettingsDivider()
-
-            SettingsRow("Auth Header") {
-                TextField("Authorization", text: $profile.authorizationHeader)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            SettingsDivider()
-
-            SettingsRow("Auth Prefix") {
-                TextField("Bearer", text: $profile.authorizationPrefix)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            SettingsDivider()
-
-            SettingsRow("Realtime Preview") {
-                Toggle("", isOn: $profile.supportsStreaming)
-                    .labelsHidden()
-            }
+            TextField("Response Path", text: $profile.responseTextPath, prompt: Text("text"))
+            TextField("Auth Header", text: $profile.authorizationHeader, prompt: Text("Authorization"))
+            TextField("Auth Prefix", text: $profile.authorizationPrefix, prompt: Text("Bearer"))
+            Toggle("Realtime Preview", isOn: $profile.supportsStreaming)
+        } header: {
+            Text("HTTP API")
+                .settingsSectionHeader()
+        } footer: {
+            Text("OpenAI and other compatible transcription APIs can share this profile type.")
+                .settingsSectionFooter()
         }
 
-        SettingsGroup("API Key") {
-            SettingsRow("Secret") {
-                SecureField("API Key", text: $apiKey)
-                    .textFieldStyle(.roundedBorder)
-            }
+        Section {
+            SecureField("Secret", text: $apiKey, prompt: Text("API Key"))
 
-            SettingsDivider()
-
-            SettingsRow("Keychain") {
-                Button {
-                    saveAPIKey()
-                } label: {
-                    Label("Save Key", systemImage: "key")
-                }
+            Button {
+                saveAPIKey()
+            } label: {
+                Label("Save Key", systemImage: "key")
             }
+        } header: {
+            Text("API Key")
+                .settingsSectionHeader()
+        } footer: {
+            Text("Stored in Keychain for the selected provider profile.")
+                .settingsSectionFooter()
         }
 
-        SettingsGroup("System Prompt") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Prompt")
-                    .font(.system(size: 13))
-
-                TextEditor(text: $profile.prompt)
-                    .font(.system(size: 13))
-                    .scrollContentBackground(.hidden)
-                    .padding(6)
-                    .frame(minHeight: 88)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.quaternary, lineWidth: 0.5)
-                    }
-            }
-            .padding(12)
+        Section {
+            TextEditor(text: $profile.prompt)
+                .font(.system(size: 13))
+                .frame(minHeight: 88)
+        } header: {
+            Text("System Prompt")
+                .settingsSectionHeader()
         }
     }
 }

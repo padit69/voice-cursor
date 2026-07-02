@@ -2,65 +2,24 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class StatusBarController: NSObject, NSPopoverDelegate {
+final class StatusBarController: NSObject, NSMenuDelegate {
     private let environment: AppEnvironment
     private let statusItem: NSStatusItem
-    private let popover: NSPopover
+    private let menu = NSMenu()
 
     init(environment: AppEnvironment) {
         self.environment = environment
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        self.popover = NSPopover()
 
         super.init()
 
         configureStatusItem()
-        configurePopover()
+        rebuildMenu()
         updateStatusItem()
     }
 
     func closePopover() {
-        popover.performClose(nil)
-    }
-
-    @objc private func togglePopover(_ sender: Any?) {
-        if popover.isShown {
-            closePopover()
-        } else {
-            showPopover()
-        }
-    }
-
-    private func showPopover() {
-        guard let button = statusItem.button else {
-            return
-        }
-
-        popover.contentSize = preferredPopoverSize
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func configureStatusItem() {
-        guard let button = statusItem.button else {
-            return
-        }
-
-        button.target = self
-        button.action = #selector(togglePopover(_:))
-        button.sendAction(on: [.leftMouseDown, .rightMouseDown])
-        button.toolTip = "VoiceCursor"
-    }
-
-    private func configurePopover() {
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
-        popover.contentSize = preferredPopoverSize
-        popover.contentViewController = NSHostingController(
-            rootView: MenuBarView()
-                .environment(environment)
-        )
+        menu.cancelTracking()
     }
 
     func updateStatusItem() {
@@ -73,23 +32,121 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             accessibilityDescription: environment.dictationCoordinator.state.displayName
         )
         button.image?.isTemplate = true
-        popover.contentSize = preferredPopoverSize
+        rebuildMenu()
     }
 
-    private var preferredPopoverSize: NSSize {
-        var rowCount = 4
+    func menuWillOpen(_ menu: NSMenu) {
+        rebuildMenu()
+    }
+
+    private func configureStatusItem() {
+        guard let button = statusItem.button else {
+            return
+        }
+
+        button.toolTip = "VoiceCursor"
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    private func rebuildMenu() {
+        menu.removeAllItems()
+
+        let primaryTitle = environment.dictationCoordinator.isRecording ? "Stop Recording" : "Start Recording"
+        menu.addItem(menuItem(
+            title: primaryTitle,
+            systemImage: environment.dictationCoordinator.primaryActionSystemImage,
+            action: #selector(toggleRecording)
+        ))
+
         if environment.dictationCoordinator.isRecording {
-            rowCount += 1
+            menu.addItem(menuItem(
+                title: "Cancel Recording",
+                systemImage: "xmark",
+                action: #selector(cancelRecording)
+            ))
         }
+
         if case .failed = environment.dictationCoordinator.state {
-            rowCount += 1
+            menu.addItem(menuItem(
+                title: "Clear Error",
+                systemImage: "checkmark",
+                action: #selector(clearError)
+            ))
         }
 
-        let rowsHeight = CGFloat(rowCount) * 28
-        let dividersHeight: CGFloat = 18
-        let verticalPadding: CGFloat = 14
-        let spacing = CGFloat(rowCount + 1)
+        menu.addItem(.separator())
 
-        return NSSize(width: 248, height: rowsHeight + dividersHeight + verticalPadding + spacing)
+        let floatingTitle = environment.settingsStore.settings.floatingMicrophoneEnabled
+            ? "Hide Floating Microphone"
+            : "Show Floating Microphone"
+        let floatingImage = environment.settingsStore.settings.floatingMicrophoneEnabled ? "mic.slash" : "mic"
+        menu.addItem(menuItem(
+            title: floatingTitle,
+            systemImage: floatingImage,
+            action: #selector(toggleFloatingMicrophone)
+        ))
+
+        menu.addItem(menuItem(
+            title: "Open Settings",
+            systemImage: "gearshape",
+            action: #selector(openSettings),
+            keyEquivalent: ","
+        ))
+
+        menu.addItem(.separator())
+
+        menu.addItem(menuItem(
+            title: "Quit VoiceCursor",
+            systemImage: "power",
+            action: #selector(quit),
+            keyEquivalent: "q"
+        ))
+    }
+
+    private func menuItem(
+        title: String,
+        systemImage: String,
+        action: Selector,
+        keyEquivalent: String = ""
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: keyEquivalent)
+        item.target = self
+
+        if let image = NSImage(systemSymbolName: systemImage, accessibilityDescription: title) {
+            image.isTemplate = true
+            item.image = image
+        }
+
+        if keyEquivalent == "," || keyEquivalent == "q" {
+            item.keyEquivalentModifierMask = .command
+        }
+
+        return item
+    }
+
+    @objc private func toggleRecording() {
+        environment.dictationCoordinator.toggleRecording()
+    }
+
+    @objc private func cancelRecording() {
+        environment.dictationCoordinator.cancelRecording()
+    }
+
+    @objc private func clearError() {
+        environment.dictationCoordinator.clearError()
+    }
+
+    @objc private func toggleFloatingMicrophone() {
+        environment.settingsStore.settings.floatingMicrophoneEnabled.toggle()
+        rebuildMenu()
+    }
+
+    @objc private func openSettings() {
+        environment.openSettingsWindow()
+    }
+
+    @objc private func quit() {
+        environment.quit()
     }
 }

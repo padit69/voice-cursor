@@ -25,33 +25,43 @@ struct PermissionRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .medium))
-                .frame(width: 24)
-                .foregroundStyle(status == .allowed ? .green : .secondary)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13))
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(statusTint)
+                    .frame(width: 20)
             }
 
             Spacer()
 
-            Text(status.displayName)
-                .font(.system(size: 11))
-                .foregroundStyle(status == .allowed ? .green : .secondary)
+            StatusBadge(text: status.displayName, tint: statusTint)
 
-            Button(status == .allowed ? "Allowed" : actionTitle) {
-                action()
+            if status != .allowed {
+                Button(actionTitle) {
+                    action()
+                }
             }
-            .disabled(status == .allowed)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 50)
+        .font(.system(size: 13))
+    }
+
+    private var statusTint: Color {
+        switch status {
+        case .allowed:
+            .green
+        case .denied, .restricted:
+            .red
+        case .notDetermined:
+            .orange
+        case .unknown:
+            .secondary
+        }
     }
 }

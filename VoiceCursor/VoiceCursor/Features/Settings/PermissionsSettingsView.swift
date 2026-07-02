@@ -5,8 +5,8 @@ struct PermissionsSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        SettingsPane("Permissions") {
-            SettingsGroup("Required") {
+        Group {
+            Section {
                 PermissionRow(
                     title: "Microphone",
                     subtitle: "Required for recording audio.",
@@ -22,8 +22,6 @@ struct PermissionsSettingsView: View {
                         }
                     }
                 }
-
-                SettingsDivider()
 
                 PermissionRow(
                     title: "Speech Recognition",
@@ -41,8 +39,6 @@ struct PermissionsSettingsView: View {
                     }
                 }
 
-                SettingsDivider()
-
                 PermissionRow(
                     title: "Accessibility",
                     subtitle: "Required to paste transcript into the focused app.",
@@ -52,16 +48,20 @@ struct PermissionsSettingsView: View {
                 ) {
                     environment.permissionService.requestAccessibility()
                 }
+            } header: {
+                Text("Required")
+                    .settingsSectionHeader()
             }
 
-            SettingsGroup("Status") {
-                SettingsRow("Refresh", subtitle: "Use this after changing permissions in System Settings.") {
-                    Button {
-                        environment.permissionService.refresh()
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
+            Section {
+                Button {
+                    environment.permissionService.refresh()
+                } label: {
+                    Label("Refresh Status", systemImage: "arrow.clockwise")
                 }
+            } footer: {
+                Text("Use refresh after changing permissions in System Settings.")
+                    .settingsSectionFooter()
             }
         }
         .onAppear {
@@ -78,8 +78,12 @@ struct PermissionsSettingsView: View {
     NavigationSplitView {
         Text("Sidebar")
     } detail: {
-        PermissionsSettingsView()
-            .environment(PreviewSupport.environment())
+        Form {
+            PermissionsSettingsView()
+                .environment(PreviewSupport.environment())
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Permissions")
     }
     .frame(width: 760, height: 500)
 }

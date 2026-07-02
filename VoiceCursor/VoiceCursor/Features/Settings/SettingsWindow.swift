@@ -44,7 +44,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
 struct SettingsWindow: View {
     @Environment(AppEnvironment.self) private var environment
-    @State private var selection: SettingsSection? = .general
+    @State private var selection: SettingsSection = .general
 
     var body: some View {
         NavigationSplitView {
@@ -53,24 +53,16 @@ struct SettingsWindow: View {
                     .tag(section)
             }
             .listStyle(.sidebar)
-            .navigationTitle("VoiceCursor")
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
-            Group {
-                switch selection ?? .general {
-                case .general:
-                    GeneralSettingsView()
-                case .providers:
-                    ProvidersSettingsView()
-                case .permissions:
-                    PermissionsSettingsView()
-                case .about:
-                    AboutSettingsView()
-                }
+            Form {
+                detail
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .formStyle(.grouped)
+            .scrollContentBackground(.visible)
+            .navigationTitle(selection.title)
         }
-        .frame(minWidth: 760, minHeight: 500)
+        .frame(minWidth: 820, minHeight: 560)
         .onAppear {
             environment.showDockIconForUserWindow()
         }
@@ -78,97 +70,67 @@ struct SettingsWindow: View {
             environment.hideDockIconIfNoUserWindow()
         }
     }
-}
 
-struct SettingsPane<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                content
-            }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: 700, alignment: .topLeading)
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .navigationTitle(title)
-    }
-}
-
-struct SettingsGroup<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 2)
-
-            VStack(spacing: 0) {
-                content
-            }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(.quaternary, lineWidth: 0.5)
-            }
+    @ViewBuilder
+    private var detail: some View {
+        switch selection {
+        case .general:
+            GeneralSettingsView()
+        case .providers:
+            ProvidersSettingsView()
+        case .permissions:
+            PermissionsSettingsView()
+        case .about:
+            AboutSettingsView()
         }
     }
 }
 
-struct SettingsRow<Control: View>: View {
-    let title: String
-    let subtitle: String?
-    let control: Control
-
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder control: () -> Control) {
-        self.title = title
-        self.subtitle = subtitle
-        self.control = control()
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13))
-
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            control
-                .frame(maxWidth: 340, alignment: .trailing)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 44)
+struct SettingsSectionHeader: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
     }
 }
 
-struct SettingsDivider: View {
+struct SettingsSectionFooter: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+    }
+}
+
+extension View {
+    func settingsSectionHeader() -> some View {
+        modifier(SettingsSectionHeader())
+    }
+
+    func settingsSectionFooter() -> some View {
+        modifier(SettingsSectionFooter())
+    }
+}
+
+struct SettingsValueText: View {
+    let text: String
+
     var body: some View {
-        Divider()
-            .padding(.leading, 12)
+        Text(text)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+}
+
+struct SettingsHint: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

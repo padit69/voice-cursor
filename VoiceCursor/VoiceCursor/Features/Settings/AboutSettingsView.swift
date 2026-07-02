@@ -4,48 +4,36 @@ struct AboutSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        SettingsPane("About") {
-            SettingsGroup("VoiceCursor") {
-                SettingsRow("Version") {
-                    Text(version)
-                        .foregroundStyle(.secondary)
+        Group {
+            Section {
+                LabeledContent("Version") {
+                    SettingsValueText(text: version)
                 }
 
-                SettingsDivider()
-
-                SettingsRow("Build") {
-                    Text(build)
-                        .foregroundStyle(.secondary)
+                LabeledContent("Build") {
+                    SettingsValueText(text: build)
                 }
 
-                SettingsDivider()
-
-                SettingsRow("Bundle ID") {
-                    Text(Bundle.main.bundleIdentifier ?? "Unknown")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                LabeledContent("Bundle ID") {
+                    SettingsValueText(text: Bundle.main.bundleIdentifier ?? "Unknown")
                 }
+            } header: {
+                Text("VoiceCursor")
+                    .settingsSectionHeader()
             }
 
-            SettingsGroup("Providers") {
+            Section {
                 ForEach(environment.settingsStore.settings.providerProfiles) { provider in
-                    HStack {
-                        Label(provider.name, systemImage: icon(for: provider.kind))
-                            .font(.system(size: 13))
-                        Spacer()
+                    LabeledContent {
                         Text(provider.kind.displayName)
-                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 42)
-
-                    if provider.id != environment.settingsStore.settings.providerProfiles.last?.id {
-                        SettingsDivider()
+                    } label: {
+                        Label(provider.name, systemImage: icon(for: provider.kind))
                     }
                 }
+            } header: {
+                Text("Providers")
+                    .settingsSectionHeader()
             }
         }
     }
@@ -74,8 +62,12 @@ struct AboutSettingsView: View {
     NavigationSplitView {
         Text("Sidebar")
     } detail: {
-        AboutSettingsView()
-            .environment(PreviewSupport.environment())
+        Form {
+            AboutSettingsView()
+                .environment(PreviewSupport.environment())
+        }
+        .formStyle(.grouped)
+        .navigationTitle("About")
     }
     .frame(width: 760, height: 500)
 }

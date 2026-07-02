@@ -79,6 +79,8 @@ final class DictationCoordinator {
             return
         }
 
+        targetAppTracker.captureFrontmostApplication()
+
         state = .starting
         transcriptPreview = ""
         permissionService.refresh()
@@ -103,9 +105,6 @@ final class DictationCoordinator {
                 return
             }
         }
-
-        targetAppTracker.captureFrontmostApplication()
-
         do {
             if settings.selectedProvider.kind == .appleLocal {
                 try appleLiveSession.start(language: settings.recognitionLanguage) { [weak self] transcript in

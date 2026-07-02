@@ -3,97 +3,63 @@ import SwiftUI
 struct FloatingMicrophoneView: View {
     let coordinator: DictationCoordinator
     let settingsStore: AppSettingsStore
-    let prepareForSettingsLinkActivation: () -> Void
+    let openSettings: () -> Void
 
     let onDragChanged: (CGSize) -> Void
     let onDragEnded: (CGSize) -> Void
 
     var body: some View {
-        
-        VStack(spacing: 10) {
-            ZStack(alignment: .top) {
-                HStack(spacing: 10) {
-                    Button {
-                        coordinator.toggleRecording()
-                    } label: {
-                        Image(systemName: coordinator.primaryActionSystemImage)
-                            .font(.system(size: 22, weight: .semibold))
-                            .frame(width: 54, height: 54)
-                            .foregroundStyle(.white)
-                            .background(coordinator.isRecording ? Color.red : Color.accentColor)
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(coordinator.primaryActionTitle)
+        ZStack(alignment: .top) {
+            VStack(spacing: 8) {
+                Button {
+                    coordinator.toggleRecording()
+                } label: {
+                    Image(systemName: coordinator.primaryActionSystemImage)
+                        .font(.system(size: 20, weight: .semibold))
+                        .frame(width: 48, height: 48)
+                        .foregroundStyle(.white)
+                        .background(actionTint, in: Circle())
                 }
-                
-                HStack {
-                    Button {
-                        settingsStore.settings.floatingMicrophoneEnabled = false
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .frame(width: 22, height: 22)
-                            .foregroundStyle(.secondary)
-                            .background(.regularMaterial)
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Hide floating microphone")
+                .buttonStyle(.plain)
+                .help(coordinator.primaryActionTitle)
 
-                    SettingsLink {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 22, height: 22)
-                            .foregroundStyle(.secondary)
-                            .background(.regularMaterial)
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(SettingsLinkActivationButtonStyle {
-                        prepareForSettingsLinkActivation()
-                    })
-                    .help("Settings")
+                VStack(spacing: 2) {
+                    Text(coordinator.state.displayName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
 
-                    Spacer()
-                    
-                    if coordinator.isRecording {
-                        Button {
-                            coordinator.cancelRecording()
-                        } label: {
-                            Image(systemName: "delete.right.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .frame(width: 26, height: 26)
-                                .foregroundStyle(.secondary)
-                                .background(.regularMaterial)
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Cancel without pasting")
-                    } else {
-                        Color.clear
-                            .frame(width: 26, height: 26)
-                    }
+                    Text(previewText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 180)
                 }
             }
-        
-            VStack(spacing: 3) {
-                Text(coordinator.state.displayName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
 
-                Text(previewText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 190)
+            HStack(spacing: 6) {
+                utilityButton(systemImage: "xmark", help: "Hide floating microphone") {
+                    settingsStore.settings.floatingMicrophoneEnabled = false
+                }
+
+                utilityButton(systemImage: "gearshape", help: "Settings") {
+                    openSettings()
+                }
+
+                Spacer()
+
+                if coordinator.isRecording {
+                    utilityButton(systemImage: "stop.fill", help: "Cancel without pasting") {
+                        coordinator.cancelRecording()
+                    }
+                }
             }
         }
-        .padding(12)
-        .frame(width: 240, height: 132)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(10)
+        .frame(width: 220, height: 116)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(.quaternary, lineWidth: 0.5)
         }
         .gesture(
@@ -114,6 +80,22 @@ struct FloatingMicrophoneView: View {
             coordinator.state.detailText
         }
     }
+
+    private var actionTint: Color {
+        coordinator.isRecording ? .red : .accentColor
+    }
+
+    private func utilityButton(systemImage: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .foregroundStyle(.secondary)
+                .background(.thinMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
 }
 
 #Preview("Floating Microphone") {
@@ -121,7 +103,7 @@ struct FloatingMicrophoneView: View {
         FloatingMicrophoneView(
             coordinator: environment.dictationCoordinator,
             settingsStore: environment.settingsStore,
-            prepareForSettingsLinkActivation: {},
+            openSettings: {},
             onDragChanged: { _ in },
             onDragEnded: { _ in }
         )

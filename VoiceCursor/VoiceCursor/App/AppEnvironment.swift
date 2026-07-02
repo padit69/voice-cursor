@@ -15,7 +15,13 @@ final class AppEnvironment {
     @ObservationIgnored
     private var statusBarController: StatusBarController?
     @ObservationIgnored
+    private var settingsWindow: NSWindow?
+    @ObservationIgnored
     private var homeWindow: NSWindow?
+    @ObservationIgnored
+    private var settingsWindowDelegate: AppWindowCloseDelegate?
+    @ObservationIgnored
+    private var homeWindowDelegate: AppWindowCloseDelegate?
     @ObservationIgnored
     private let previewMode: Bool
     @ObservationIgnored
@@ -49,8 +55,8 @@ final class AppEnvironment {
             settingsStore: settingsStore,
             coordinator: dictationCoordinator
         )
-        self.floatingPanelController.prepareForSettingsLinkActivation = { [weak self] in
-            self?.prepareForSettingsLinkActivation()
+        self.floatingPanelController.openSettings = { [weak self] in
+            self?.openSettingsWindow()
         }
 
         settingsStore.onSettingsChanged = { [weak self] in
@@ -85,6 +91,7 @@ final class AppEnvironment {
         showDockIconForUserWindow()
 
         if homeWindow == nil {
+            let delegate = AppWindowCloseDelegate(environment: self)
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 620, height: 500),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -93,11 +100,16 @@ final class AppEnvironment {
             )
             window.title = "VoiceCursor"
             window.center()
+            window.minSize = NSSize(width: 560, height: 440)
+            window.tabbingMode = .disallowed
+            window.toolbarStyle = .unified
+            window.delegate = delegate
             window.contentView = NSHostingView(
                 rootView: HomeWindow()
                     .environment(self)
             )
             window.isReleasedWhenClosed = false
+            homeWindowDelegate = delegate
             homeWindow = window
         }
 
@@ -109,17 +121,41 @@ final class AppEnvironment {
         statusBarController?.closePopover()
     }
 
-    func prepareForSettingsLinkActivation() {
+    func openSettingsWindow() {
         guard !previewMode else {
             return
         }
 
         showDockIconForUserWindow()
 
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            closeMenuBarPopover()
+        if settingsWindow == nil {
+            let delegate = AppWindowCloseDelegate(environment: self)
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 820, height: 560),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "VoiceCursor"
+            window.center()
+            window.minSize = NSSize(width: 760, height: 500)
+            window.tabbingMode = .disallowed
+            window.toolbarStyle = .unified
+            window.titlebarAppearsTransparent = false
+            window.delegate = delegate
+            window.contentView = NSHostingView(
+                rootView: SettingsWindow()
+                    .environment(self)
+            )
+            window.isReleasedWhenClosed = false
+            settingsWindowDelegate = delegate
+            settingsWindow = window
         }
+
+        closeMenuBarPopover()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func showDockIconForUserWindow() {
@@ -136,7 +172,7 @@ final class AppEnvironment {
             return
         }
 
-        if homeWindow?.isVisible == true {
+        if homeWindow?.isVisible == true || settingsWindow?.isVisible == true {
             return
         }
 
@@ -147,5 +183,19 @@ final class AppEnvironment {
         statusBarController?.closePopover()
         floatingPanelController.hide()
         NSApp.terminate(nil)
+    }
+}
+
+private final class AppWindowCloseDelegate: NSObject, NSWindowDelegate {
+    weak var environment: AppEnvironment?
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender.orderOut(nil)
+        environment?.hideDockIconIfNoUserWindow()
+        return false
     }
 }

@@ -6,11 +6,11 @@ import SwiftUI
 final class FloatingMicrophonePanelController {
     private let settingsStore: AppSettingsStore
     private let coordinator: DictationCoordinator
-    var prepareForSettingsLinkActivation: () -> Void = {}
+    var openSettings: () -> Void = {}
     private var panel: NSPanel?
     private var dragStartOrigin: CGPoint?
 
-    private let panelSize = CGSize(width: 240, height: 132)
+    private let panelSize = CGSize(width: 220, height: 116)
 
     init(settingsStore: AppSettingsStore, coordinator: DictationCoordinator) {
         self.settingsStore = settingsStore
@@ -64,7 +64,7 @@ final class FloatingMicrophonePanelController {
             rootView: FloatingMicrophoneView(
                 coordinator: coordinator,
                 settingsStore: settingsStore,
-                prepareForSettingsLinkActivation: prepareForSettingsLinkActivation,
+                openSettings: openSettings,
                 onDragChanged: { [weak self] translation in
                     self?.dragChanged(translation: translation)
                 },
