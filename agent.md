@@ -81,12 +81,11 @@ Provider settings should be modeled as profiles, not hard-coded switches.
 
 ## macOS UI Rules
 
-- Use `MenuBarExtra` for the primary app surface.
+- Use AppKit `NSStatusItem` with an `NSPopover` for the menu bar surface.
 - Use a native Settings window with sidebar navigation.
 - Use AppKit `NSPanel` or `NSWindow` bridge for the floating microphone panel.
 - Use SF Symbols for icons.
-- Use macOS system colors/materials instead of custom web-style palettes.
-- Keep text compact and system-like: most body text should be around native macOS sizing.
+- Keep text compact and focused on direct controls.
 - Do not create marketing-style hero pages or dashboard cards.
 - Settings should use native controls: `Toggle`, `Picker`, `Form`, `LabeledContent`, buttons with clear labels.
 
