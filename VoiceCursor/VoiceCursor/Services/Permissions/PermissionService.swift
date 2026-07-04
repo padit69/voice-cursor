@@ -1,4 +1,5 @@
 import ApplicationServices
+import AppKit
 import AVFoundation
 import Foundation
 import Observation
@@ -35,15 +36,18 @@ final class PermissionService {
     private(set) var accessibilityStatus: PermissionStatus = .unknown
 
     @ObservationIgnored
-    private var lastMicrophonePromptAt: Date?
+    private let defaults: UserDefaults
     @ObservationIgnored
-    private var lastSpeechPromptAt: Date?
+    private let permissionPromptCooldown: TimeInterval = 60 * 60
     @ObservationIgnored
-    private var lastAccessibilityPromptAt: Date?
+    private let lastMicrophonePromptKey = "VoiceCursor.PermissionPrompt.LastMicrophone"
     @ObservationIgnored
-    private let permissionPromptCooldown: TimeInterval = 60
+    private let lastSpeechPromptKey = "VoiceCursor.PermissionPrompt.LastSpeech"
+    @ObservationIgnored
+    private let lastAccessibilityPromptKey = "VoiceCursor.PermissionPrompt.LastAccessibility"
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         refresh()
     }
 
@@ -58,12 +62,12 @@ final class PermissionService {
         guard microphoneStatus == .notDetermined else {
             return
         }
-        guard canShowPrompt(lastPromptAt: lastMicrophonePromptAt) else {
+        guard canShowPrompt(forKey: lastMicrophonePromptKey) else {
             scheduleDelayedRefresh()
             return
         }
 
-        lastMicrophonePromptAt = Date()
+        markPromptShown(forKey: lastMicrophonePromptKey)
         _ = await withCheckedContinuation { continuation in
             AVCaptureDevice.requestAccess(for: .audio) { granted in
                 continuation.resume(returning: granted)
@@ -78,12 +82,12 @@ final class PermissionService {
         guard speechStatus == .notDetermined else {
             return
         }
-        guard canShowPrompt(lastPromptAt: lastSpeechPromptAt) else {
+        guard canShowPrompt(forKey: lastSpeechPromptKey) else {
             scheduleDelayedRefresh()
             return
         }
 
-        lastSpeechPromptAt = Date()
+        markPromptShown(forKey: lastSpeechPromptKey)
         _ = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { status in
                 continuation.resume(returning: status)
@@ -99,28 +103,38 @@ final class PermissionService {
             return
         }
 
-        let now = Date()
-        if let lastAccessibilityPromptAt,
-           now.timeIntervalSince(lastAccessibilityPromptAt) < permissionPromptCooldown {
+        guard canShowPrompt(forKey: lastAccessibilityPromptKey) else {
+            openPrivacyAccessibilitySettings()
+            scheduleDelayedRefresh()
             return
         }
 
-        lastAccessibilityPromptAt = now
-        _ = isAccessibilityTrusted(prompt: true)
+        markPromptShown(forKey: lastAccessibilityPromptKey)
+        openPrivacyAccessibilitySettings()
         scheduleDelayedRefresh()
     }
 
-    private func canShowPrompt(lastPromptAt: Date?) -> Bool {
-        guard let lastPromptAt else {
+    private func canShowPrompt(forKey key: String) -> Bool {
+        guard let lastPromptAt = defaults.object(forKey: key) as? Date else {
             return true
         }
 
         return Date().timeIntervalSince(lastPromptAt) >= permissionPromptCooldown
     }
 
+    private func markPromptShown(forKey key: String) {
+        defaults.set(Date(), forKey: key)
+    }
+
     private func isAccessibilityTrusted(prompt: Bool) -> Bool {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: prompt] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
+    }
+
+    private func openPrivacyAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func scheduleDelayedRefresh() {
