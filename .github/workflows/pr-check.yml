@@ -2,14 +2,39 @@ name: PR Check
 
 on:
   pull_request:
-  push:
     branches:
       - main
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
 
 jobs:
-  build:
-    runs-on: macos-latest
+  validate:
+    name: Build Check
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: ./Scripts/build.sh
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          sw_vers
+
+      - name: Build Debug without signing
+        run: |
+          CONFIGURATION=Debug \
+          DERIVED_DATA_PATH=VoiceCursor/build \
+          SIGNING=disabled \
+            ./Scripts/build.sh
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "VoiceCursor/build/Build/Products/Debug/VoiceCursor.app" ]; then
+            echo "VoiceCursor.app was not created"
+            exit 1
+          fi
+          echo "Build successful"

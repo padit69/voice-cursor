@@ -1,0 +1,181 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+env:
+  ENABLE_CODE_SIGNING: ${{ vars.ENABLE_CODE_SIGNING || 'false' }}
+
+jobs:
+  release:
+    name: Build and Release
+    runs-on: macos-26
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get version from tag
+        id: get_version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+
+      - name: Set signing mode
+        id: signing
+        run: |
+          if [ "${{ env.ENABLE_CODE_SIGNING }}" = "true" ]; then
+            echo "mode=developer-id" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=disabled" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate signing secrets
+        if: env.ENABLE_CODE_SIGNING == 'true'
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for name in BUILD_CERTIFICATE_BASE64 P12_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "$name is required when ENABLE_CODE_SIGNING=true"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Import code signing certificate
+        if: env.ENABLE_CODE_SIGNING == 'true'
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          p12-password: ${{ secrets.P12_PASSWORD }}
+
+      - name: Show build environment
+        run: |
+          echo "Building version: ${{ steps.get_version.outputs.VERSION }}"
+          echo "Code signing: ${{ env.ENABLE_CODE_SIGNING }}"
+          xcodebuild -version
+          xcode-select -p
+          sw_vers
+
+      - name: Build app
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SIGNING: ${{ steps.signing.outputs.mode }}
+        run: |
+          CONFIGURATION=Release \
+          DERIVED_DATA_PATH=VoiceCursor/build \
+            ./Scripts/build.sh clean build
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "VoiceCursor/build/Build/Products/Release/VoiceCursor.app" ]; then
+            echo "VoiceCursor.app was not created"
+            exit 1
+          fi
+          ls -la VoiceCursor/build/Build/Products/Release/
+
+      - name: Notarize app
+        if: env.ENABLE_CODE_SIGNING == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cd VoiceCursor/build/Build/Products/Release
+          ditto -c -k --keepParent VoiceCursor.app VoiceCursor-notarize.zip
+          xcrun notarytool submit VoiceCursor-notarize.zip \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple VoiceCursor.app
+          codesign --verify --deep --strict --verbose=2 VoiceCursor.app
+
+      - name: Package app
+        run: |
+          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          RELEASE_DIR="VoiceCursor/build/Build/Products/Release"
+          ARTIFACT_DIR="artifacts"
+          mkdir -p "$ARTIFACT_DIR"
+
+          cd "$RELEASE_DIR"
+          ditto -c -k --keepParent VoiceCursor.app "VoiceCursor-${VERSION}.zip"
+
+          dmg_dir="$(mktemp -d)"
+          cp -R VoiceCursor.app "$dmg_dir/"
+          ln -s /Applications "$dmg_dir/Applications"
+          hdiutil create \
+            -volname "VoiceCursor ${VERSION}" \
+            -srcfolder "$dmg_dir" \
+            -ov \
+            -format UDZO \
+            "VoiceCursor-${VERSION}.dmg"
+          rm -rf "$dmg_dir"
+
+          mv "VoiceCursor-${VERSION}.zip" "../../../../../$ARTIFACT_DIR/"
+          mv "VoiceCursor-${VERSION}.dmg" "../../../../../$ARTIFACT_DIR/"
+
+      - name: Generate checksums
+        run: |
+          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          cd artifacts
+          shasum -a 256 "VoiceCursor-${VERSION}.zip" > checksums.txt
+          shasum -a 256 "VoiceCursor-${VERSION}.dmg" >> checksums.txt
+          cat checksums.txt
+
+      - name: Generate release notes
+        id: release_notes
+        run: |
+          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          cat > release_notes.md << RELEASE_NOTES_EOF
+          ## VoiceCursor ${VERSION}
+
+          VoiceCursor is a native macOS menu bar app for speech-to-text input.
+
+          ### Installation
+
+          Download either the DMG installer or ZIP archive from this release.
+
+          Signed and notarized builds are produced when repository signing is enabled. Unsigned builds may require right-clicking the app and choosing Open the first time.
+
+          ### System Requirements
+
+          - macOS 14.0 or later
+
+          ### Checksums
+
+          \`\`\`
+          $(cat artifacts/checksums.txt)
+          \`\`\`
+          RELEASE_NOTES_EOF
+          echo "notes_file=release_notes.md" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: VoiceCursor ${{ steps.get_version.outputs.VERSION }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(steps.get_version.outputs.VERSION, 'alpha') || contains(steps.get_version.outputs.VERSION, 'beta') || contains(steps.get_version.outputs.VERSION, 'rc') }}
+          files: |
+            artifacts/VoiceCursor-${{ steps.get_version.outputs.VERSION }}.zip
+            artifacts/VoiceCursor-${{ steps.get_version.outputs.VERSION }}.dmg
+            artifacts/checksums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Release summary
+        run: |
+          echo "## Release Created" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version: ${{ steps.get_version.outputs.VERSION }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.get_version.outputs.VERSION }}" >> "$GITHUB_STEP_SUMMARY"

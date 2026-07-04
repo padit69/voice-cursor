@@ -34,8 +34,22 @@ VoiceCursor is a native macOS menu bar app for speech-to-text input. It records 
 Or directly:
 
 ```sh
-xcodebuild -project VoiceCursor/VoiceCursor.xcodeproj -scheme VoiceCursor -configuration Debug -derivedDataPath /tmp/VoiceCursorDerivedData build
+xcodebuild -project VoiceCursor/VoiceCursor.xcodeproj -scheme VoiceCursor -configuration Release -derivedDataPath VoiceCursor/build CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
 ```
+
+For a Debug build:
+
+```sh
+CONFIGURATION=Debug ./Scripts/build.sh
+```
+
+For a Developer ID signed Release build:
+
+```sh
+SIGNING=developer-id APPLE_TEAM_ID=YOUR_TEAM_ID ./Scripts/build.sh clean build
+```
+
+GitHub releases are created from tags like `v1.0.0`. To enable signing and notarization in GitHub Actions, set repository variable `ENABLE_CODE_SIGNING=true` and provide these secrets: `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`.
 
 ## Provider Setup
 

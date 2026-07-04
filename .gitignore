@@ -12,6 +12,7 @@ xcuserdata/
 Package.resolved
 
 # App packaging
+artifacts/
 *.dmg
 *.zip
 *.xcarchive
